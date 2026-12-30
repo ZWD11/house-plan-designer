@@ -16,10 +16,10 @@ const out = await p.evaluate(async auto => {
   const regAt = q => { const i = Math.floor((q.x - R.x0) / R.c), j = Math.floor((q.y - R.y0) / R.c); if (i < 0 || j < 0 || i >= R.cols || j >= R.rows) return null; const k = R.grid[j * R.cols + i]; return R.regions.find(r => r.idx === k) || null; };
   const near = (e, r) => { if (regAt(e) === r) return true; for (const [dx, dy] of [[150, 0], [-150, 0], [0, 150], [0, -150]]) if (regAt({ x: e.x + dx, y: e.y + dy }) === r) return true; return false; };
   const LIGHT = ['light', 'pendant', 'downlight', 'spot', 'wallLamp', 'strip', 'track', 'linear'], SW = ['switch1', 'switch2', 'switch3', 'dimmer'];
-  const SOCK = ['socket', 'socketUSB', 'socketW', 'socket16', 'socketAC', 'socketHood', 'socketFloor', 'socketEV'];
+  const SOCK = ['socket', 'socketUSB', 'socketW', 'socket16', 'socketAC', 'socketHood', 'socketFloor', 'socketEV', 'socket3P'];
   const problems = [], notes = [], rooms = [];
   const name = r => r.labels.map(l => l.name).join(' + ') || '（未命名）';
-  const kind = n => /卫|浴|厕|马桶|淋浴/.test(n) ? 'bath' : /备餐|西厨|水吧/.test(n) ? 'pantry' : /厨/.test(n) && !/过道|走廊|通道/.test(n) ? 'kitchen' : /主卧|次卧|卧室|客卧|老人房|儿童房|保姆房|卧/.test(n) ? 'bed' : /客厅|起居/.test(n) ? 'living' : /餐/.test(n) ? 'dining' : /书房|茶室|工作/.test(n) ? 'study' : /阳台|露台|庭院|花园/.test(n) ? 'balcony' : /玄关|门厅|走廊|过道|过厅/.test(n) ? 'hall' : /衣帽|储藏|储物|杂物/.test(n) ? 'store' : /井|空调位|设备/.test(n) ? 'skip' : 'other';
+  const kind = n => /(?:客|货|服务|观光|消防|电)梯\s*[\dA-Za-z一二三四五六七八九十]*$/.test(n) ? 'skip' : /卫|浴|厕|马桶|淋浴/.test(n) ? 'bath' : /备餐|西厨|水吧/.test(n) ? 'pantry' : /厨/.test(n) && !/过道|走廊|通道/.test(n) ? 'kitchen' : /主卧|次卧|卧室|客卧|老人房|儿童房|保姆房|卧/.test(n) ? 'bed' : /客厅|起居/.test(n) ? 'living' : /餐/.test(n) ? 'dining' : /书房|茶室|工作/.test(n) ? 'study' : /阳台|露台|庭院|花园/.test(n) ? 'balcony' : /玄关|门厅|走廊|过道|过厅/.test(n) ? 'hall' : /衣帽|储藏|储物|杂物/.test(n) ? 'store' : /井|空调位|设备/.test(n) ? 'skip' : 'other';
   const linkedBy = id => E.filter(s => SW.includes(s.kind) && s.links?.includes(id));
   // 门：每个房间的门洞（门边开关位置判断）
   const doors = []; for (const g of A.geo.active) for (const q of g.ops) if (['door', 'double', 'unequal', 'sliding', 'folding', 'pocket', 'hole'].includes(q.o.type)) doors.push({ g, q });
@@ -37,7 +37,9 @@ const out = await p.evaluate(async auto => {
     for (const l of lights) if (!linkedBy(l.id).length) add(`${D.CAT ? '' : ''}${l.kind === 'strip' ? '灯带' : '灯'}（${Math.round(l.x)}, ${Math.round(l.y)}）没有开关控制`);
     if (lights.length && !sws.length) add('有灯但房间里 / 门口没有开关');
     // 开关控制的灯应在本房间或相邻房间（不能跨半套房）
-    for (const s of sws) for (const id of s.links || []) { const l = E.find(e => e.id === id); if (l && regAt(l) !== regAt(s) && !near(s, regAt(l)) && Math.hypot(l.x - s.x, l.y - s.y) > 8000) add(`开关（${Math.round(s.x)}, ${Math.round(s.y)}）控制的灯离它 ${(Math.hypot(l.x - s.x, l.y - s.y) / 1000).toFixed(1)}m，跨房间太远`); }
+    // 露天的庭院 / 露台：开关装在室内、通往那片室外的门边统一控制，不按直线距离算
+    const outdoorDoor = (s, lr) => !!lr && /庭院|院子|天井|露台|花园|平台/.test(name(lr)) && doors.some(({ g, q }) => { const m = (q.s0 + q.s1) / 2; if (![1, -1].some(d => regAt({ x: g.a.x + g.u.x * m + g.n.x * d * (g.ht + 200), y: g.a.y + g.u.y * m + g.n.y * d * (g.ht + 200) }) === lr)) return false; const dx = s.x - g.a.x, dy = s.y - g.a.y, al = dx * g.u.x + dy * g.u.y; return Math.abs(dx * g.n.x + dy * g.n.y) < 600 && al > q.s0 - 900 && al < q.s1 + 900; });
+    for (const s of sws) for (const id of s.links || []) { const l = E.find(e => e.id === id); if (l && !outdoorDoor(s, regAt(l)) && regAt(l) !== regAt(s) && !near(s, regAt(l)) && Math.hypot(l.x - s.x, l.y - s.y) > 8000) add(`开关（${Math.round(s.x)}, ${Math.round(s.y)}）控制的灯离它 ${(Math.hypot(l.x - s.x, l.y - s.y) / 1000).toFixed(1)}m，跨房间太远`); }
     for (const s of sws) if (!(s.links || []).length) add(`开关（${Math.round(s.x)}, ${Math.round(s.y)}）没关联任何灯`);
     // 安装高度（GB 50327 / 家装常规）
     for (const e of ins) {
@@ -53,6 +55,11 @@ const out = await p.evaluate(async auto => {
       for (const { g, q } of myDoors) {
         const ws = sws.filter(s => { const dx = s.x - g.a.x, dy = s.y - g.a.y, al = dx * g.u.x + dy * g.u.y, off = Math.abs(dx * g.n.x + dy * g.n.y); return off < 600 && al > q.s0 - 700 && al < q.s1 + 700; });
         if (!ws.length) {
+          // 门开在玻璃幕墙 / 玻璃隔断上（店铺门面）：门边没有实墙装不了开关，由最近的实墙 / 收银台集中控制，只写说明
+          if (['glass', 'curtain', 'glassBrick', 'slat', 'mesh', 'movable', 'cubicle', 'rail', 'glassRail'].includes(g.w.kind)) {
+            const mid = q.s0 + (q.s1 - q.s0) / 2, dp = { x: g.a.x + g.u.x * mid, y: g.a.y + g.u.y * mid }, dmin = Math.min(...sws.map(s => Math.hypot(s.x - dp.x, s.y - dp.y)));
+            notes.push(`${n}：${q.o.entry ? '入户门' : '门'}开在玻璃墙上，两侧装不了开关，最近的开关离门 ${(dmin / 1000).toFixed(1)}m`); continue;
+          }
           const real = myDoors.filter(d => d.q.o.type !== 'hole');
           // 入户门、只有一扇门的房间：门边必须有开关（进门顺手开灯）；有几扇门的房间只要主门有就行
           if (q.o.entry || (real.length === 1 && q.o.type !== 'hole' && ['bed', 'study', 'kitchen', 'hall', 'living', 'dining', 'other'].includes(k))) add(`${q.o.entry ? '入户门' : '门'}旁 700mm 内没有开关（进门顺手开不了灯）`);
@@ -75,7 +82,7 @@ const out = await p.evaluate(async auto => {
     }
     if (k === 'living') { if (cnt(['tv']) < 1 && !hasF(/wallTV|tvCabinet|projScreen/)) notes.push(`${n}：没有电视位`); if (cnt(SOCK) < 4) add(`插座只有 ${cnt(SOCK)} 个（客厅常规 ≥ 6：电视墙 4 + 沙发两侧）`); }
     if (k === 'kitchen') {
-      if (!has(['socketHood'])) add('没有烟机插座'); if (!has(['smoke'])) add('没有燃气 / 烟雾报警');
+      if (!has(['socketHood']) && !(hasF(/^cHood$/) && has(['socket3P']))) add('没有烟机插座'); if (!has(['smoke', 'heat', 'gasAlarm'])) add('没有燃气 / 烟雾报警');
       if (cnt(['socket', 'socketW', 'socket16', 'socketUSB']) < 3) add(`台面 + 冰箱插座只有 ${cnt(['socket', 'socketW', 'socket16', 'socketUSB'])} 个（常规 ≥ 4）`);
     }
     if (k === 'pantry' && cnt(SOCK) < 2) add(`备餐间插座只有 ${cnt(SOCK)} 个（台面电器至少 2 个）`);

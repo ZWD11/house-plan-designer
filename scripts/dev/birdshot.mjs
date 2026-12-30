@@ -8,7 +8,7 @@ await p.goto(url, { waitUntil: 'load' }); await p.waitForFunction(() => window._
 fs.mkdirSync(out, { recursive: true });
 for (const s of JSON.parse(posesJson)) {
   const r = await p.evaluate(async s => {
-    const d = __designer, S = d.S3; if (d.app.view !== '3d') { d.setView('3d'); await pump(2500); }
+    const d = __designer, S = d.S3; if (d.app.view !== '3d') { await d.setView('3d'); await pump(2500); }
     const { camera, controls } = S.three(); controls.target.set(s.tx, s.ty ?? 0, s.tz); camera.position.set(s.x, s.y, s.z); camera.lookAt(controls.target); controls.update();
     if (s.noao !== undefined) { const fx = S.realFxDebug && S.realFxDebug(); if (fx) fx.ao.enabled = !s.noao; }
     await pump(600);

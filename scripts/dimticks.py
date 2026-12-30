@@ -8,6 +8,7 @@
 输出: ticks.json（lines[]：side = top / bottom / left / right / inner、orient = h / v、at = 线的像素位置、ticks = 刻度像素）、ticks.png（每条线编号 + 刻度圈）
 在生成脚本里：X = Axis(chain(lines[i]['ticks'], [各段标注 mm]))。双图对齐用 align2.py（会调用这里的函数）。
 """
+import hpdenv; hpdenv.ensure()  # 缺组件时自动装好再继续
 import argparse, json, os, sys
 import numpy as np
 import cv2

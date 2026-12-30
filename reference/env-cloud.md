@@ -2,9 +2,11 @@
 
 ## 依赖
 
-- Python 3.9+：`pip install numpy pillow opencv-python scipy pymupdf ezdxf pypdf`（scipy 给 rectify.py；后三个给 CAD 图纸和 qa_files 用）
-- Node 18+：在 `scripts/` 目录 `npm install`（只装 puppeteer-core，不下载浏览器）
-- `package-lock.json` 指向官方源 `registry.npmjs.org`。国内网络慢可以临时换镜像：`npm install --registry=https://registry.npmmirror.com`（不要把镜像地址写回 lock 文件，云端代理常拒绝镜像源）
+`scripts/hpdenv.py` 管全部环境，入口 `scripts/hpd.cmd`（Windows）/ `bash scripts/hpd`（其他）：`doctor` 只检查，`setup` 装好并用示例户型试跑，`hpd x.py …` / `hpd x.mjs …` 用合适的 Python / Node 跑脚本。
+
+- 挑选顺序：当前 Python 组件齐全就直接用 → 装过的独立环境 → 系统有 64 位 Python 3.10~3.12 就建 venv → 下载独立 Python 3.12。Node：独立的 → 系统 18 以上 → 下载独立 Node 22（只留主程序）。
+- 版本锁在 `scripts/requirements.txt`（带 PyPI 官方校验值），运行时的下载文件和校验值在 `scripts/runtime.txt`；升级时两处一起改，改完重跑 `hpd setup`。不要换成不锁版本的 `pip install`。
+- 云端没有外网下载权限时：自己备好组件（`pip install --require-hashes -r scripts/requirements.txt`），`doctor` 全部 `[正常]` 即可；`HPD_NO_AUTO=1` 关掉自动安装。
 
 ## 浏览器（所有 .mjs 都从 `scripts/browser.mjs` 启动）
 

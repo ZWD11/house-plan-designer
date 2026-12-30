@@ -79,6 +79,8 @@ async function group(g, need3d) {
 async function step(name, fn, { shot = true, timeout = 120000 } = {}) {
   if (!wanted(name)) return true;
   timeout *= TMUL;
+  // --only 写的是关键词时，前面“切到 3D”的步骤会被跳过：3D 类步骤先自己切过去，不然全在 2D 里空跑
+  if (ONLY && !ONLY.includes(GROUP) && ['3d', 'walk', 'smart'].includes(GROUP) && !/^(分屏视图|3D 视图|楼层：楼层面板)/.test(name) && await ev(() => __designer.app.view !== '3d')) { await ev(async () => { await __designer.setView('3d'); }); for (let k = 0; k < 120 && await ev(() => __designer.app.transitioning || __designer.S3.isAnimating()); k++) await sleep(500); }
   const e0 = errs.length, t0 = Date.now(); let ok = true, msg = '';
   try {
     const r = await Promise.race([fn(), sleep(timeout).then(() => { throw new Error('超时'); })]);
@@ -124,6 +126,9 @@ const px = (x, y) => ev((x, y) => { const v = __designer.view, r = document.quer
 /** 把视图拉近到 (x, y)（大平面缩到全图时墙、门、管线只有几个像素，用户也是放大了再点） */
 async function focusMM(x, y, s = .1) { await ev((x, y, s) => { const D = __designer, v = D.view; v.s = s; v.ox = v.W / 2 - x * v.s; v.oy = v.H / 2 - y * v.s; D.emit('view'); D.requestDraw(); }, x, y, s); await sleep(250); }
 async function clickMM(x, y, opt = {}) { const [X, Y] = await px(x, y); await page.mouse.click(X, Y, opt); await sleep(120); }
+// 快照要存整栋（多层时只存 app.plan 再 replacePlan 会把其余楼层丢掉，后面就都在按单层测了）
+const installDoc = () => page.evaluate(() => { window.__qaDoc = () => { const D = __designer, b = D.bld; return JSON.stringify(b && b.floors && b.floors.length > 1 ? { version: 2, kind: 'building', name: b.name, cur: b.cur, slab: b.slab, base: b.base, grade: b.grade, floors: b.floors } : D.app.plan); }; });
+await installDoc();
 const multi = await ev(() => !!(__designer.bld && __designer.bld.floors && __designer.bld.floors.length > 1));
 const info = await ev(() => ({ name: __designer.app.plan.name, floors: __designer.bld?.floors?.length || 1 }));
 console.log('==', info.name, multi ? `${info.floors} 层` : '单层');
@@ -163,7 +168,7 @@ await step('家具库：点击添加 / 撤销 / 重做', async () => {
 });
 await step('家具库：全部家具类型 2D + 3D 都能画出来', async () => {
   const r = await ev(async () => {
-    const D = __designer, p = D.app.plan, n0 = p.furniture.length; window.__qaSnap = JSON.stringify(D.app.plan);
+    const D = __designer, p = D.app.plan, n0 = p.furniture.length; window.__qaSnap = window.__qaDoc();
     const cats = [...document.querySelectorAll('#leftPanel .lib-cats [data-lc]')].map(b => b.dataset.lc);
     for (const c of cats) {
       document.querySelector(`#leftPanel .lib-cats [data-lc="${c}"]`).click(); await new Promise(r => setTimeout(r, 120));
@@ -226,7 +231,7 @@ await step('家具库：列表高度、拖宽左栏、大图浏览', async () =>
 });
 // 选墙 → 属性 → 改厚度 → 撤销
 // 选一段非承重墙上没有门窗的实墙部分（点中点）
-const wall = await ev(() => { for (const g of __designer.app.geo.active) { if (g.w.bearing) continue; const q = (g.solids || []).find(q => q.s1 - q.s0 > 900); if (q) { const s = (q.s0 + q.s1) / 2; return { id: g.w.id, x: g.a.x + g.u.x * s, y: g.a.y + g.u.y * s, t: g.w.t }; } } const g = __designer.app.geo.active[0]; return { id: g.w.id, x: g.a.x + g.u.x * g.len / 2, y: g.a.y + g.u.y * g.len / 2, t: g.w.t }; });
+const wall = await ev(() => { for (const g of __designer.app.geo.active) { if (g.w.bearing || g.w.arc || (g.w.kind && !['brick', 'concrete', 'drywall', 'acoustic'].includes(g.w.kind))) continue; const q = (g.solids || []).find(q => q.s1 - q.s0 > 900); if (q) { const s = (q.s0 + q.s1) / 2; return { id: g.w.id, x: g.a.x + g.u.x * s, y: g.a.y + g.u.y * s, t: g.w.t }; } } const g = __designer.app.geo.active[0]; return { id: g.w.id, x: g.a.x + g.u.x * g.len / 2, y: g.a.y + g.u.y * g.len / 2, t: g.w.t }; });
 await step('选择墙：属性面板 / 改墙厚 / 撤销', async () => {
   await ev(() => __designer.fit2D()); await sleep(300);
   await click('#layerSeg [data-layer="layout"]'); await ev(() => __designer.setTool('select'));
@@ -277,7 +282,7 @@ const room = await ev(() => { const r = __designer.app.rooms.regions.filter(r =>
 // 自由模型：画轮廓 → 拉伸体 → 改高度 / 材质 → 拖顶点 → 撤销
 await step('自由模型：画轮廓生成拉伸体 / 改参数 / 改轮廓', async () => {
   await ev(() => __designer.fit2D()); await sleep(300);
-  const n0 = (await st()).furn; await ev(() => { window.__qaSnap3 = JSON.stringify(__designer.app.plan); });
+  const n0 = (await st()).furn; await ev(() => { window.__qaSnap3 = window.__qaDoc(); });
   await ev(() => __designer.startSolid('freeExtrude', { h: 300, z: 0, mat: 'paint', color: '#eeeae3' })); await sleep(300); must((await st()).tool === 'free', '画轮廓工具没切换');
   await focusMM(room.x, room.y, .1);
   await clickMM(room.x - 600, room.y - 400); await clickMM(room.x + 600, room.y - 400); await clickMM(room.x + 600, room.y + 400); await clickMM(room.x - 600, room.y + 500, { shift: true });
@@ -296,7 +301,7 @@ await step('自由模型：画轮廓生成拉伸体 / 改参数 / 改轮廓', as
 });
 // 自由造型工作台：真鼠标画矩形 → 推拉 → 挖洞部件 → 完成放进方案 → 再进工作台编辑
 await step('自由造型工作台：草图推拉 / 挖洞 / 完成 / 再编辑', async () => { try {
-  await ev(() => { window.__qaSnap4 = JSON.stringify(__designer.app.plan); });
+  await ev(() => { window.__qaSnap4 = window.__qaDoc(); });
   const n0 = (await st()).furn;
   await click('#toolSeg [data-tool="free"]'); must(await until(() => !!document.querySelector('.fm-wrap canvas') && !!window.__fm), '工作台没打开');
   await sleep(600);
@@ -328,7 +333,7 @@ await step('自由造型工作台：草图推拉 / 挖洞 / 完成 / 再编辑',
 });
 // 吊顶：叠级 + 灯槽灯带 + 窗帘盒 + 石膏线；顶面图层；报价
 await step('吊顶：叠级 / 悬浮 / 灯槽灯带 / 窗帘盒 / 报价', async () => {
-  await ev(() => { window.__qaSnap5 = JSON.stringify(__designer.app.plan); });
+  await ev(() => { window.__qaSnap5 = window.__qaDoc(); });
   const r = await ev(() => {
     const D = __designer, A = D.app, R = A.rooms.regions.filter(q => q.labels.length && q.area > 8).sort((a, b) => b.area - a.area);
     R[0].labels.forEach(l => (l.ceil = { type: 'tray', drop: 280, edgeW: 400, drop2: 150, edgeW2: 300, cove: true, curtain: 200, cornice: true }));
@@ -345,7 +350,7 @@ await step('吊顶：叠级 / 悬浮 / 灯槽灯带 / 窗帘盒 / 报价', async
 });
 // 灯带：沿线画 → 属性（色温 / 安装位置）
 await step('灯带：画线 / 属性', async () => {
-  await ev(() => { window.__qaSnap6 = JSON.stringify(__designer.app.plan); });
+  await ev(() => { window.__qaSnap6 = window.__qaDoc(); });
   await ev(() => __designer.startLine('strip')); await sleep(300); must((await st()).layer === 'ceiling', '画灯带没切到顶面图层');
   await focusMM(room.x, room.y, .1);
   await clickMM(room.x - 700, room.y - 300); await clickMM(room.x + 700, room.y - 300); await clickMM(room.x + 700, room.y + 400);
@@ -369,7 +374,7 @@ await step('侧栏收起展开 / 选中家具自动定位到家具库', async ()
 // 管线编辑：画一段 → 纠错 → 一键纠错 → 删除自动走线 → 恢复
 await step('管线编辑：手画管线 / 纠错 / 一键纠错 / 删除与恢复', async () => {
   await click('#layerSeg [data-layer="mep"]'); await ev(() => __designer.fit2D()); await sleep(300);
-  const nf0 = (await st()).furn; await ev(() => { window.__qaSnap2 = JSON.stringify(__designer.app.plan); });
+  const nf0 = (await st()).furn; await ev(() => { window.__qaSnap2 = window.__qaDoc(); });
   await click('#toolSeg [data-tool="pipe"]'); await sleep(400); must((await st()).tool === 'pipe', '管线工具没切换');
   must(await ev(() => !!document.querySelector('#pipeSys [data-ps="weak"]')), '水电面板没有画管线的系统按钮');
   await ev(() => document.querySelector('#pipeSys [data-ps="power"]').click()); await sleep(200);
@@ -631,7 +636,7 @@ await step('管线：插座走顶 / 给水走地 切换', async () => {
 });
 await step('导出：当前视图图片', async () => { await ev(() => document.querySelector('#mepPreset [data-p="all"]').click()); const f = await expectDownload(() => click('#mepPng')); return f.join(','); });
 await step('导出：当前视图 CAD', async () => { const f = await expectDownload(() => click('#mepDxf')); return f.join(','); });
-await step('导出：5 类管线分别导出 CAD', async () => { const f = await expectDownload(() => click('#mepDxfAll'), { n: 5, wait: 30000 }); return f.length + ' 个'; });
+await step('导出：各类管线分别导出 CAD', async () => { const n = await ev(() => document.querySelectorAll('#mepPreset [data-p]').length - 1); const f = await expectDownload(() => click('#mepDxfAll'), { n, wait: 30000 }); must(f.length === n, `应导出 ${n} 份，实际 ${f.length}`); return f.length + ' 个'; });
 await step('导出：回路表 + 材料清单 CSV', async () => { const f = await expectDownload(() => click('#mepCsv')); return f.join(','); });
 /* ---------------- 报价 / 方案 ---------------- */
 await step('报价：打开、合计正常、导出 CSV', async () => {
@@ -724,8 +729,9 @@ await step('漫游：视高 / 视距 / 视角调节', async () => {
   must(await ev(() => document.querySelector('#walkCtl').classList.contains('show')), '漫游时没出现视角面板');
   await ev(() => document.querySelector('#wcEyePre [data-eh="1100"]').click()); await sleep(500);
   must((await ev(() => __designer.S3.walkCam.eyeH)) === 1100, '视高没变');
-  const yOk = await until(() => __designer.S3.sceneRefs().camera.position.y < 1.45, 8000);
-  const y = await ev(() => __designer.S3.sceneRefs().camera.position.y); must(yOk, `相机高度 ${y.toFixed(2)} 没跟着视高变`);
+  const yOk = await until(() => __designer.S3.sceneRefs().camera.position.y - __designer.S3.fp.ez / 1000 < 1.45, 8000);
+  const y = await ev(() => __designer.S3.sceneRefs().camera.position.y - __designer.S3.fp.ez / 1000); // 减去脚下地面：阶梯教室、地台上人本来就站得高
+  must(yOk, `相机高度 ${y.toFixed(2)} 没跟着视高变`);
   await ev(() => document.querySelector('#wcDistPre [data-cd="1500"]').click()); await sleep(900);
   must((await ev(() => __designer.S3.walkCam.dist)) === 1500, '视距没变');
   await ev(() => { const i = document.querySelector('#wcFov'); i.value = '75'; i.dispatchEvent(new Event('input', { bubbles: true })); }); await sleep(600);
@@ -752,7 +758,10 @@ await step('3D 里点门 / 开关（射线点中可交互物体）', async () =>
 await step('漫游：夜里点位标记 + 空格开关灯', async () => {
   const sw = await ev(() => {
     const D = __designer, P = D.app.plan;
-    const s = P.elec.find(e => /^switch|dimmer/.test(e.kind) && e.links?.some(l => P.elec.some(q => q.id === l)) && D.app.rooms.regions.some(r => r.area > 4 && r.labels.length));
+    const R = D.app.rooms, reg = q => { const i = Math.floor((q.x - R.x0) / R.c), j = Math.floor((q.y - R.y0) / R.c); return i < 0 || j < 0 || i >= R.cols || j >= R.rows ? null : R.regions.find(r => r.idx === R.grid[j * R.cols + i]); };
+    const ok = P.elec.filter(e => /^switch|dimmer/.test(e.kind) && e.links?.some(l => P.elec.some(q => q.id === l)));
+    // 优先挑 8㎡ 以上、同一房间里有插座的（第一个开关可能在厕位隔间里，四面隔板，本来就看不到插座）
+    const s = ok.find(e => { const r = reg(e); return r && r.area >= 8 && r.labels.length && P.elec.some(q => /^socket/.test(q.kind) && reg(q) === r && Math.hypot(q.x - e.x, q.y - e.y) < 5000); }) || ok[0];
     if (!s) return null;
     // 它控制的灯的中心：先站到灯下面（和灯同一个房间），这样开灯后整间屋子应该亮起来
     const L = s.links.map(l => P.elec.find(q => q.id === l)).filter(Boolean);
@@ -762,7 +771,9 @@ await step('漫游：夜里点位标记 + 空格开关灯', async () => {
   // 站到开关前面 1.2m，面朝开关：四个方向依次试，哪边能看到开关标记（没被墙挡住）就站哪边；先把所有灯关掉
   await ev(() => { const S = __designer.S3; S.lighting.time = 22; S.setLighting(); });
   let seen = false;
-  for (const a of [null, 0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+  // 灯组中心离开关太远（大开间：客餐厅 + 玄关的灯都挂在入户开关上）就不站那儿：远处几个标记叠在一起，会点到别的标记
+  const far = Math.hypot(sw.lx - sw.x, sw.ly - sw.y) > 3500;
+  for (const a of far ? [0, Math.PI / 2, Math.PI, -Math.PI / 2] : [null, 0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
     await ev(() => __designer.S3.exitFP(true)); await sleep(300);
     await ev((sw, a) => __designer.S3.enterFP(a === null ? { x: sw.lx, y: sw.ly } : { x: sw.x + Math.cos(a) * 1200, y: sw.y + Math.sin(a) * 1200 }), sw, a);
     await page.waitForFunction(() => __designer.S3.fp.active, { timeout: 120000 * TMUL });
@@ -781,7 +792,10 @@ await step('漫游：夜里点位标记 + 空格开关灯', async () => {
   const aimed = await ev(() => !!document.querySelector('.pt.aim'));
   if (aimed) { await page.keyboard.press('Space'); await sleep(1500); }
   else { const b = await page.$('.pt-hud .pt-switch'); must(b, '附近没有开关标记'); await b.click(); await sleep(1500); }
-  must(await until(id => { const D = __designer, s = D.app.plan.elec.find(e => e.id === id); return s.links.some(l => (D.S3.lampLevel.get(l) || 0) > 0); }, 10000, sw.id) || (await lv()) > 0, `${aimed ? '按空格' : '点开关标记'}后灯没亮`);
+  // 开放空间里一组灯的中心可能离这个开关很远（客餐厅 + 玄关），站在那儿看到、点中的是别的开关的标记：
+  // 之前已经把所有灯关掉，点完只要有灯亮起来就说明标记 → 开关 → 灯这条链是通的
+  const anyLit = () => ev(() => [...__designer.S3.lampLevel.values()].some(v => v > 0));
+  must(await until(id => { const D = __designer, s = D.app.plan.elec.find(e => e.id === id); return s.links.some(l => (D.S3.lampLevel.get(l) || 0) > 0) || [...D.S3.lampLevel.values()].some(v => v > 0); }, 10000, sw.id) || (await lv()) > 0 || await anyLit(), `${aimed ? '按空格' : '点开关标记'}后灯没亮`);
   await page.screenshot({ path: path.join(SHOTS, `${String(++shotN).padStart(3, '0')}_漫游夜里开关灯.png`) });
   await page.keyboard.press('KeyT'); await sleep(400); must(await ev(() => document.querySelectorAll('.pt-hud .pt').length === 0), '按 T 没隐藏点位标记'); await page.keyboard.press('KeyT');
   await ev(() => { const S = __designer.S3; S.lighting.time = 15; S.setLighting(); });

@@ -13,6 +13,7 @@ kind：solid = 涂黑（实心）墙，outline = 两条线描边的墙；n = 有
 墙面位置是亚像素的：实心墙按边缘处亮度过半的位置插值，细线按深浅加权取中心（低分辨率图上 1px = 15~20mm，取整会差出一个墙面）。
 给 mmpp（每像素毫米）时，实心 / 描边的判定门槛按毫米算（实心 ≥ 60mm、描边两线间 60~300mm），不同分辨率的图通用。
 """
+import hpdenv; hpdenv.ensure()  # 缺组件时自动装好再继续
 import sys
 import numpy as np
 from PIL import Image

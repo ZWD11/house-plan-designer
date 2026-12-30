@@ -28,6 +28,7 @@ chains.json（毫米坐标系由你定：一般原点 = 外墙左上角外皮，
 屏幕最后打印 underlay 片段，直接贴进 spec。生成脚本里要把原图像素换成毫米：
     from rectify import Rectified; R = Rectified('<工作目录>/rect/rectify.json'); X, Y = R.mm(px, py)
 """
+import hpdenv; hpdenv.ensure()  # 缺组件时自动装好再继续
 import argparse, json, math, os, sys
 import numpy as np, cv2
 from PIL import Image, ImageDraw
@@ -174,6 +175,33 @@ def deskew_angle(gray):
     return float(np.average(ang[sel], weights=wt[sel])) if sel.any() else 0.0
 
 
+def flatten_bg(img, block=48, thresh=230):
+    """手机拍照 / 扫描件的纸面是灰的、有明暗渐变（中位亮度 190 左右）：analyze / wallaudit / coverage 都按“白底黑墙”判断，
+    会把整张底色当成墙（实战：拍照户型图 coverage 一致度只有 27%）。按块取纸色（每块亮度的 90 分位，再 5×5 中值滤掉地毯、
+    大块填充这些深色区域），平滑后整张除以纸色拉成白底，墙、线条、家具的相对深浅不变。纸面本来就白的图不动。"""
+    g = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY) if img.ndim == 3 else img
+    paper = g[(g > 60) & (g < 255)]
+    if not paper.size: return img, None
+    med = float(np.median(paper))
+    if med >= thresh: return img, None
+    H_, W_ = g.shape; gh, gw = max(1, H_ // block), max(1, W_ // block)
+    grid = np.zeros((gh, gw), np.float32)
+    for i in range(gh):
+        for j in range(gw):
+            b_ = g[i * block:(i + 1) * block, j * block:(j + 1) * block]
+            b_ = b_[b_ < 255]
+            grid[i, j] = np.percentile(b_, 90) if b_.size > block else med
+    k = 5 if min(gh, gw) >= 5 else 3
+    grid = cv2.medianBlur(grid, k) if min(gh, gw) >= k else grid
+    bg = cv2.resize(grid, (W_, H_), interpolation=cv2.INTER_CUBIC)
+    bg = cv2.GaussianBlur(bg, (0, 0), block / 2)
+    bg = np.maximum(bg, 60)
+    f = (250.0 / bg)
+    out = np.clip(img.astype(np.float32) * (f[..., None] if img.ndim == 3 else f), 0, 255).astype(np.uint8)
+    out[(g == 255)] = 255
+    return out, med
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('image'); ap.add_argument('--out', required=True)
@@ -181,6 +209,7 @@ def main():
     ap.add_argument('--mpp', type=float); ap.add_argument('--model', choices=['auto', 'homography', 'affine', 'similarity'], default='auto')
     ap.add_argument('--no-piecewise', action='store_true'); ap.add_argument('--margin', type=float, default=1500)
     ap.add_argument('--rotate', type=int, default=0, help='先顺时针转多少度（同 underlay.rotate）')
+    ap.add_argument('--no-flatten', action='store_true', help='不做照片底色拉平（默认：纸面中位亮度 < 230 的照片 / 扫描件自动拉成白底）')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     img = np.array(open_upright(a.image, rotate=a.rotate)); h0, w0 = img.shape[:2]
@@ -259,6 +288,9 @@ def main():
     my = ((Hi[1, 0] * X + Hi[1, 1] * Y + Hi[1, 2]) / d - .5).astype(np.float32)
     out = cv2.remap(img, mx, my, cv2.INTER_CUBIC if mpp < nm else cv2.INTER_AREA if mpp > nm * 1.5 else cv2.INTER_LINEAR,
                     borderMode=cv2.BORDER_CONSTANT, borderValue=(255, 255, 255))
+    if not a.no_flatten:
+        out, bgv = flatten_bg(out)
+        if bgv is not None: report['flatten'] = round(bgv, 1); print(f'照片底色不是白的（纸面中位亮度 {bgv:.0f}）：已按局部纸色拉平成白底（--no-flatten 关闭）')
     Image.fromarray(out).save(os.path.join(a.out, 'rectified.png'))
     report.update(H=H.tolist(), corr=corr, mpp=mpp, native_mpp=round(nm, 3), origin_mm=[ox, oy], size=[W, Hh])
     json.dump(report, open(os.path.join(a.out, 'rectify.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)

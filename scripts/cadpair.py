@@ -15,6 +15,7 @@ CAD 矢量 PDF 兜底识别：cadvec 报“没认出墙厚”、cadsplit 把一�
 输出: building_draft.json（整栋楼 HouseSpec 初稿，单页时是普通 HouseSpec）、pair<i>.png（红 = 实墙、蓝 = 玻璃 / 窗、紫 = 柱）、
       layers.json、report.json（比例、原点、每层墙 / 玻璃 / 柱数量）
 """
+import hpdenv; hpdenv.ensure()  # 缺组件时自动装好再继续
 import argparse, json, math, os, sys
 from collections import Counter, defaultdict
 sys.stdout.reconfigure(encoding='utf-8'); sys.stderr.reconfigure(encoding='utf-8')

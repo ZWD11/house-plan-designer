@@ -9,8 +9,8 @@ await setDownloadDir(b, p, out);
 await p.goto('file:///' + file + '?debug', { waitUntil: 'load' }); await p.waitForFunction(() => window.__designer, { timeout: 30000 }); await new Promise(r => setTimeout(r, 1500));
 const t0 = Date.now();
 await p.evaluate(async () => {
-  const d = __designer, S = d.S3; d.setView('3d'); await new Promise(r => setTimeout(r, 2500));
-  for (let k = 0; k < 40 && !S.fp.active; k++) { if (!S.isAnimating()) S.enterFP({ x: 11648, y: 13000 }); await new Promise(r => setTimeout(r, 250)); }
+  const d = __designer, S = d.S3; await d.setView('3d'); await new Promise(r => setTimeout(r, 2500));
+  for (let k = 0; k < 400 && !S.fp.active; k++) { if (!S.isAnimating()) S.enterFP({ x: 11648, y: 13000 }); await new Promise(r => setTimeout(r, 250)); }
   S.fp.yaw = 1.9; S.fp.pitch = -.2; await new Promise(r => setTimeout(r, 800));
   document.querySelector('#rendMode').value = 'pt'; document.querySelector('#resIn').value = '1920x1080';
   document.querySelector('#renderBtn').click();

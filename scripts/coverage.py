@@ -17,10 +17,12 @@ spec 里不参与对账的区域（公共区不还原、图例压在户型里）
 输出: coverage.json、coverage_<层>.png（淡色原图 + 蓝 = 模型墙 + 红 = 漏的 + 橙框 = 偏位的墙）、sheet_<层>.png（每处放大）
 交付门槛：一致度 ≥ 98%、漏墙 0、偏位 0；改不掉的（原图自相矛盾、按标注建的）在交付说明里逐条写。
 """
+import hpdenv; hpdenv.ensure()  # 缺组件时自动装好再继续
 import argparse, json, math, os, sys
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont
 from imgio import open_upright
+from specwalls import expand
 sys.stdout.reconfigure(encoding='utf-8')
 
 ap = argparse.ArgumentParser()
@@ -32,7 +34,7 @@ ap.add_argument('--gray-max', type=int, default=175); ap.add_argument('--sat-max
 ap.add_argument('--no-mask', action='store_true')
 a = ap.parse_args()
 os.makedirs(a.out, exist_ok=True)
-spec = json.load(open(a.spec, encoding='utf-8'))
+spec = expand(json.load(open(a.spec, encoding='utf-8')))
 floors = spec['floors'] if 'floors' in spec else [spec]
 base = os.path.dirname(os.path.abspath(a.spec))
 here = os.path.dirname(os.path.abspath(__file__))

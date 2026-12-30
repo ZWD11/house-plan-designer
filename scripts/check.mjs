@@ -2,7 +2,7 @@
  * 打开生成的设计器 HTML（无头 Chrome），检查户型并截图，给模型自查用。
  * 用法: node check.mjs 户型.html [输出目录]
  * 输出: report.json（房间面积与开间进深、外围尺寸链、悬空墙端、问题清单）+ plan2d.png（2D）+ overlay.png（叠原图底图，对照墙位）+ view3d.png（3D 鸟瞰）
- * 第一次用先在本目录 npm install。
+ * 不用 npm install；电脑上没有 node 时用 hpd check.mjs 运行。
  */
 import { launch } from './browser.mjs';
 import fs from 'fs';
@@ -48,12 +48,14 @@ try {
       // spec 里的墙在方案里找不到（被吸附 / 合并吞掉了，比如两面平行墙只差十几毫米）：取墙中点，看有没有方案墙经过
       const NN = new Map(plan.nodes.map(n => [n.id, n]));
       const segD = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)); return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t); };
-      const wallsDropped = (spec?.walls || []).filter(w => { const m = { x: (w.a[0] + w.b[0]) / 2, y: (w.a[1] + w.b[1]) / 2 }; return !plan.walls.some(pw => pw.status !== 'removed' && segD(m, NN.get(pw.a), NN.get(pw.b)) < 30); }).map(w => [w.a, w.b]);
+      // 弧墙取弧上一点、圆形墙取正东那点、折线墙逐段看
+      const straight = (spec?.walls || []).flatMap(w => w.pts ? w.pts.map((p, i) => ({ a: p, b: w.pts[i + 1] || (w.closed ? w.pts[0] : null) })).filter(q => q.b) : w.circle ? [{ a: [w.a[0] + w.circle, w.a[1]], b: [w.a[0] + w.circle, w.a[1]] }] : w.arc ? [{ a: w.arc.through || w.a, b: w.arc.through || w.a }] : [w]);
+      const wallsDropped = straight.filter(w => { const m = { x: (w.a[0] + w.b[0]) / 2, y: (w.a[1] + w.b[1]) / 2 }; return !plan.walls.some(pw => pw.status !== 'removed' && segD(m, NN.get(pw.a), NN.get(pw.b)) < 30); }).map(w => [w.a, w.b]);
       // 方案里有、但没画到任何墙上的门窗（墙被吸附成斜的 / 太短，洞口放不下时会悄悄不画）
       const drawn = new Set([...app.geo.active].flatMap(g => g.ops.map(q => q.o.id)));
       const openingsHidden = plan.openings.filter(o => !drawn.has(o.id)).map(o => ({ type: o.type, wall: o.wall, name: o.name || '' }));
       // spec 里横平竖直的墙，在方案里被端点吸附成了斜墙（两条墙线差十几毫米时常见）：放到同一条线上
-      const wallsSkewed = plan.walls.filter(w => { const a = NN.get(w.a), b = NN.get(w.b), dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y); return w.status !== 'removed' && Math.min(dx, dy) > 1 && Math.min(dx, dy) < 60 && Math.max(dx, dy) > 300; })
+      const wallsSkewed = plan.walls.filter(w => { const a = NN.get(w.a), b = NN.get(w.b), dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y); return w.status !== 'removed' && !w.arc && Math.min(dx, dy) > 1 && Math.min(dx, dy) < 60 && Math.max(dx, dy) > 300; })
         .map(w => [[NN.get(w.a).x, NN.get(w.a).y], [NN.get(w.b).x, NN.get(w.b).y]]);
       return {
         name: plan.name, height: plan.height,

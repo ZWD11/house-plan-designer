@@ -7,6 +7,7 @@ python qa_files.py <downloads 目录>
 - JSON：能解析、版本号和墙体数组都在
 - 分享 HTML：里面带方案数据
 """
+import hpdenv; hpdenv.ensure()  # 缺组件时自动装好再继续
 import sys, os, json, csv, io, re
 from PIL import Image, ImageStat
 
@@ -69,7 +70,7 @@ for f in sorted(os.listdir(d)):
     fn = {'png': chk_img, 'jpg': chk_img, 'jpeg': chk_img, 'dxf': chk_dxf, 'pdf': chk_pdf, 'csv': chk_csv, 'json': chk_json, 'html': chk_html}.get(ext)
     if not fn: continue
     try:
-        r = fn(p); ok = not re.search(r'太小|空白|太少|异常|不对|空的|0 页|只有', r)
+        r = fn(p); ok = not re.search(r'太小|空白|太少|异常|不对|空的|^0 页|只有', r)
     except Exception as e:
         r, ok = f'打不开：{type(e).__name__} {str(e)[:80]}', False
     rows.append((ok, f, r))

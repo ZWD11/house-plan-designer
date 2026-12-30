@@ -3,6 +3,7 @@
 The --box uses CAD coordinates (x right, y up); it never implies storeys.
 Keeps dimensions, curves and hatches as entities, and writes a provenance report.
 """
+import hpdenv; hpdenv.ensure()  # 缺组件时自动装好再继续
 import argparse, collections, json, math
 from pathlib import Path
 import ezdxf

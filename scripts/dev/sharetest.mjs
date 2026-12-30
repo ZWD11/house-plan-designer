@@ -51,7 +51,7 @@ if (shareFile) {
   await q.goto('file:///' + path.join(OUT, shareFile).replace(/\\/g, '/') + '?debug'); await ready(q); await wait(1000);
   res.inShare = await q.evaluate(async () => {
     const D = __designer, A = D.app, P = A.plan, fm = P.furniture.find(f => f.opt?.shape === 'model');
-    D.setView('3d'); const S = D.S3; for (let k = 0; k < 40; k++) { S.frame(performance.now()); await new Promise(r => setTimeout(r, 40)); }
+    await D.setView('3d'); const S = D.S3; for (let k = 0; k < 40; k++) { S.frame(performance.now()); await new Promise(r => setTimeout(r, 40)); }
     let meshes = 0; const e = fm && S.sceneRefs().furnMap.get(fm.id); e?.g.traverse(o => { if (o.isMesh) meshes++; });
     return { model: !!fm, modelMeshes3D: meshes, ceil: P.rooms.some(l => l.ceil?.type === 'tray'), coveStrips: P.elec.filter(e => e.auto?.startsWith('cove:')).length, strip: !!P.elec.find(e => e.id === 'tstStrip'),
       zone: P.furniture.some(f => f.key === 'ceilZoneCove'), lawn: P.furniture.some(f => f.key === 'landLawn'), fmLib: JSON.parse(localStorage.getItem('hd-free-models') || '[]').length,

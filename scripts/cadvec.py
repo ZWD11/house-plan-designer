@@ -29,8 +29,9 @@ DXF（CAD 软件“另存为 DXF”；DWG 先另存为 DXF，或用 DWG 转 DXF 
   draft.json  HouseSpec 初稿：墙（含 flush、status、bearing）、门窗（门带 hinge / into）、结构（管井、地漏、柱）、房间标签（有文字层时）、底图
   cad.png     核对图：墙段按类型着色 + 编号、门窗框、符号、尺寸刻度，背景是 1m 网格（毫米坐标），直接读坐标
   underlay.png  底图（PDF 按 200dpi 渲染；DXF 把线画出来），draft.json 已写好底图比例和位置
-依赖: pip install numpy opencv-python pymupdf ezdxf
+依赖缺了会自动装（hpdenv.py）
 """
+import hpdenv; hpdenv.ensure()  # 缺组件时自动装好再继续
 import argparse, json, math, os, re, sys
 from collections import Counter, defaultdict
 import numpy as np

@@ -6,6 +6,7 @@
 cadvec.py 调用：decode(fills, strokes, chains, ticks, tick_size, T, scale_guesses) → (每条尺寸线每段的标注值, 比例, 报告)
 单位：输入是图纸单位（PDF 的 pt），输出的标注值是 mm。
 """
+import hpdenv; hpdenv.ensure()  # 缺组件时自动装好再继续
 import math
 from collections import Counter, defaultdict
 import numpy as np

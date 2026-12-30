@@ -1,0 +1,15 @@
+# Portable runtimes used when the computer has no usable Python / Node. Read by hpdenv.py, setup.ps1 and hpd.
+# name  sha256 (official)  file
+# python: github.com/astral-sh/python-build-standalone   node: nodejs.org
+python-release 20261215
+node-version v22.24.0
+python-win-x64 51ce1061f62891598a63d3adefd55d4e6381ac82f2d2dbc7fe352511789831da cpython-3.12.16+20261215-x86_64-pc-windows-msvc-install_only_stripped.tar.gz
+python-mac-arm64 608715a9847420a9928bdf8d2fb8138b85fdd688880a5f957c25513160597255 cpython-3.12.16+20261215-aarch64-apple-darwin-install_only_stripped.tar.gz
+python-mac-x64 c6383b7e07bfda82bde259e716b1a66b57e794601bc883c4a60a14d5685fa995 cpython-3.12.16+20261215-x86_64-apple-darwin-install_only_stripped.tar.gz
+python-linux-x64 482ab7e324d42b0701f9ae88a8a86e9591b84a9a89d69e91d760796474609aad cpython-3.12.16+20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz
+python-linux-arm64 377068f63325422b75679c9c1b3f9a73d5630ea545b289cfe4bc6b969dfd1c20 cpython-3.12.16+20261215-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz
+node-win-x64 4263b6f719b291ceec663d4416100e745429f3981e76eb97d362409e635e3366 node-v22.24.0-win-x64.zip
+node-mac-arm64 3c50870c74752340f1413be9b5005f1b1d71dbbe8e1a890a9425568614a75b5b node-v22.24.0-darwin-arm64.tar.gz
+node-mac-x64 c31d8e8e0312aa534472f9bbc08745cc00df11ec32038a29a52c34a486478741 node-v22.24.0-darwin-x64.tar.gz
+node-linux-x64 041b90ba23e6cdf953295aa9eb437e4eba1e161eb492d52b63c1860ae428a463 node-v22.24.0-linux-x64.tar.gz
+node-linux-arm64 c43161714546e5d65752727747aa2cec49248b03429bc26d406a8c1b097cee85 node-v22.24.0-linux-arm64.tar.gz

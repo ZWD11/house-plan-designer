@@ -16,6 +16,7 @@
 下一步: python furnoverlay.py spec.json --image 设计图.jpg --mm-per-px <k> --origin <x> <y> [--rotate 180]
 验收：两张图对位误差（各刻度拟合残差的均方根）≤ 20mm。
 """
+import hpdenv; hpdenv.ensure()  # 缺组件时自动装好再继续
 import argparse, json, os, sys
 import numpy as np
 from PIL import Image

@@ -14,6 +14,7 @@
 
 ```jsonc
 {
+  "venue": "restaurant",                 // 可选：业态，不写 = 住宅；商业空间必写，见下文「业态 venue」
   "name": "XX小区 3-1201 · 三室两卫",   // 方案名，也用作网页标题
   "height": 2800,                        // 层高
   "phase": "renovate",                   // renovate（默认，可直接布置）| original（原始结构阶段）
@@ -41,6 +42,34 @@
   "underlay": { "image": "户型图.jpg", "mmPerPx": 17.65, "x": -4413, "y": -1342 }
 }
 ```
+
+### 各种墙形（弧形 / 圆形 / 折线 / 斜墙 / 矮墙 / 斜顶墙）
+
+除了横平竖直，任意方位、任意形状都能写。图上画了弧墙就写弧墙，**不要拿一串短直墙拼**（拼出来的没有弧长、半径，CAD 导出也不是真圆弧）。
+
+```jsonc
+{ "a": [0, 0], "b": [3200, 1800], "t": 120 }                                      // 斜墙：直接写两端
+{ "a": [4200, 6500], "b": [4200, 10000], "t": 120, "arc": { "through": [4700, 8250] } } // 弧墙：弧上任意一点（取弧正中，从图上量最准）
+{ "a": [..], "b": [..], "arc": { "sag": 500, "toward": [6000, 8200] } }            // 或弧高 + 往哪一侧鼓；也可以 "r": 半径 + toward
+{ "a": [8000, 5000], "circle": 1500, "t": 120 }                                   // 圆形墙：a = 圆心，circle = 半径（中线），不写 b
+{ "pts": [[0, 0], [3000, 0], [4000, 2000]], "closed": true, "t": 120 }             // 折线 / 多边形：不写 a、b，closed 首尾相连
+{ "a": [..], "b": [..], "h": 1200 }                                                // 矮墙；"h2" = b 端高度（和 h 不同就是斜顶墙）；"base" = 墙底离地
+```
+
+- **洞口 from / to**：弧墙从 a 沿弧线量长度；圆形墙从正东（3 点钟）顺时针沿弧线量；折线墙从起点沿折线量；斜墙是到 a 的距离。弧墙上的门窗会自动留出一段平直的门窗口。
+- **构造 `kind`**（决定厚度默认值、能不能装插座、能不能开槽埋管、2D 画法、3D 材质和报价）：
+  `brick` 砌体、`concrete` 混凝土（承重，不开槽）、`drywall` 轻钢龙骨、`acoustic` 隔音墙（KTV 包厢、影音室）、`glass` 玻璃隔断、`curtain` 玻璃幕墙（临街店面）、
+  `glassBrick` 玻璃砖、`slat` 木格栅、`mesh` 金属网、`movable` 活动隔断、`cubicle` 卫生间隔断（离地 150、顶高 2000）、`rail` 栏杆、`glassRail` 玻璃栏板。
+  不写 = 按厚度当砌体 / 混凝土。玻璃、格栅、栏杆这类墙上不会布插座开关，点位自动挪到最近的实墙。
+- 弧墙半径不能小于 150。弧墙没有立面图（展开立面请另出图），平面、3D、面积、尺寸、DXF（真圆弧）都有。
+- 对账脚本（wallaudit、coverage、doorcheck、furnoverlay）通过 `scripts/specwalls.py` 把弧墙展开成短弦再比对，墙编号因此是**展开后**的编号。
+
+### 业态 venue
+
+商业空间在顶层写 `"venue"`：`office` 办公、`restaurant` 餐厅、`cafe` 咖啡 / 茶饮 / 烘焙、`bar` 酒吧 / 夜场、`ktv`、`game` 电竞 / 棋牌 / 台球 / 电玩、`cinema` 影院、
+`gym` 健身 / 瑜伽、`salon` 美发 / 美容 / 足疗、`hotel` 酒店 / 民宿、`retail` 零售、`clinic` 诊所、`edu` 教室；`home` 强制按住宅。
+写了以后：默认地面材质按商业房间来，自动布疏散照明 / 安全出口 / 烟感 / 排风，「检查」页按这一业态查疏散门、疏散距离、走道宽、后厨。做法见 `route-venue.md`。
+不写时只认「后厨、KTV 包厢、酒吧大厅、台球厅」这种家里不会有的房间名；别墅的台球室、影音室、健身房不会被当成店铺。整栋楼写在最外层，某一层不同就在那一层单独写。
 
 ### 面齐平 flush
 
@@ -81,7 +110,7 @@
 - 两个卧室 / 卫生间 / 书房的标签落在同一个封闭区域，自查报「房间合并」：中间漏了墙、墙没接上，或门写成了洞口。主卧 + 衣帽间、卫生间 + 淋浴这类本来连通的不报。
 - `mat` 地面材质。不填时按名字猜：卫/厨 → `bath`，车库 → `epoxy`，庭院/花园 → `paving`，阳台/露台 → `deck`，客餐厅/过道 → `tile`，主卧 → `walnut`，其余 → `oak`。
   可选值：`oak` 橡木、`walnut` 胡桃木、`herring` 人字拼、`tile` 灰白大板、`marble` 米白大理石、`cement` 微水泥、`bath` 防滑砖、`terrazzo` 水磨石、`deck` 户外木塑、`paving` 庭院石材、`grass` 草坪、`epoxy` 环氧地坪（车库）。`deck` / `paving` / `grass` 算室外（没有吊顶、不贴踢脚线）。
-- `wallMat` 墙面：`latexWhite`、`latexGrey`、`latexSage`、`latexWarm`、`wallpaper`、`wallTile`、`woodPanel`。卫生间/厨房不填时自动用 `wallTile` 和 300mm 平顶吊顶。
+- `wallMat` 墙面：`latexWhite`、`latexGrey`、`latexSage`、`latexWarm`、`latexDark` 深灰、`latexNavy` 藏青、`wallpaper`、`wallTile`、`woodPanel`、`subway` 小白砖、`brick` 红砖、`stone` 文化石、`cement` 水泥、`marble` 大理石、`softPack` 软包、`blackboard` 黑板漆。卫生间/厨房不填时自动用 `wallTile` 和 300mm 平顶吊顶。
 - `ceil` 吊顶：`{ "type": "none" | "flat" | "edge" | "tray" | "float" | "alu" | "wood", "drop": 250, "edgeW": 450, "cove": true, "drop2": 150, "edgeW2": 300, "curtain": 200, "cornice": true, "color": "#f1efea" }`
   - `flat` 平顶整体下吊；`edge` 边吊（四周 edgeW 宽一圈下吊 drop，中间原顶）；`tray` 回字形叠级（外圈 drop/edgeW，第二圈 drop2/edgeW2，中间原顶）；
     `float` 悬浮（中间整块下吊 drop，四周 edgeW 宽一圈高 100 藏灯带）；`alu` 铝扣板集成吊顶（厨卫）；`wood` 木饰面 / 木格栅
@@ -108,6 +137,7 @@
 ### 结构 structs
 
 `kind`：`column` 柱（400×400）、`shaft` 管井（600×400）、`flue` 烟道（450×350）、`drain` 地漏、`sewer` 马桶下水口。
+`roundColumn` 圆柱（`w` = `d` = 直径）；`column` 可写 `"shape": "L" | "T" | "X" | "hex" | "oct"`（异形柱，`leg` = 肢厚）。
 可填 `w`、`d`、`rot`。原图标了的就画上；马桶下水口一般在马桶中心靠墙一侧，离墙约 300。
 
 ### 家具 furniture
@@ -132,7 +162,7 @@
 | （直段拼接的组合沙发） | 图上就是几段直沙发拼的：每段一个 `sofa`，拼接处写 `opt.arms`：`left` / `right`（只留局部 -x / +x 端扶手）/ `none` | — |
 | coffeeTable / tvCabinet | 茶几 / 电视柜（含电视，3D 里可开关） | 1200×600 / 2000×400 |
 | diningTable / chair / sideboard | 餐桌 / 餐椅 / 餐边柜 | 1600×900 / 460×520 / 1600×400×2200 |
-| kitchenIsland / barStool | 中岛台 / 吧椅 | 1800×900 / 400×400 |
+| kitchenIsland / barStool | 中岛台 / 吧椅（中岛 `opt.sink` 默认 true：水槽在局部 -x 端，`opt.hob` 灶台在 +x 端；户型图上餐桌一头接的、带龙头水槽的长条台就是它，**看清水槽在哪一端再定 rot**）。autoElec：水槽靠墙时冷热水 / 排水上墙，不靠墙时从地面接上来（`floor: true` 点位，给水从最近的厨房用水点地面开槽过去、排水找坡到立管），台面另留地插 | 1800×900 / 400×400 |
 | shoeCabinet / entryBench / piano | 鞋柜 / 换鞋凳 / 立式钢琴 | 1200×350 / 900×350 / 1500×600 |
 | rug / plant | 地毯 / 绿植 | 2000×1700 / 500×500 |
 | counter / fridge / fridgeDouble | 整体橱柜（含水槽灶台烟机）/ 冰箱 / 对开门冰箱 | 2100×600 / 700×700 / 910×720 |
@@ -140,7 +170,7 @@
 | acWall / acFloor | 挂机空调（离地 2150）/ 柜机空调 | 900×260 / 520×380 |
 | waterHeater / gasHeater | 电热水器（离地 1800）/ 燃气热水器（离地 1400） | 800×450 / 360×180 |
 | waterDispenser / airPurifier / robotVac / treadmill | 饮水机 / 空气净化器 / 扫地机器人基站 / 跑步机 | 320×330 / 380×250 / 380×420 / 800×1800 |
-| wallTV | 壁挂电视（离地 850，3D 里可开关） | 1450×60 |
+| wallTV | 壁挂电视（离地 850，3D 里可开关）。自带点位：电视后 1100 高电视口 + 插座 + 网口，柜子高度 400 两个插座 + 网口（路由器 / 机顶盒 / 光猫）；挂在护墙板上也能找到板后的墙 | 1450×60 |
 | floorLamp / deskLamp | 落地灯 / 台灯（3D 里可点亮；台灯默认 z 750 放桌上） | 400×400 / 250×250 |
 | curtain / sheer | 落地窗帘 / 纱帘（3D 里可开合）：rot 让背面朝窗，w 比窗宽 200~400 | 2400×160 / 2400×120 |
 | toilet / vanity / mirrorCabinet | 马桶 / 浴室柜（含镜）/ 镜柜（挂墙） | 400×700 / 800×500 / 800×150 |
@@ -153,6 +183,7 @@
 | lDesk / kidsDesk / gamingChair / bayCushion | L 形书桌 / 儿童学习桌 / 电竞椅 / 飘窗垫 | 1600×1400 / 1000×600 / 700×700 / 1800×500 |
 | loveseat / uSofa / curvedSofa / chaise | 双人沙发 / U 形沙发 / 弧形沙发 / 贵妃椅 | 1600×900 / 3200×2000 / 2600×1100 / 1700×750 |
 | beanbag / ottoman / rockingChair / hangingChair | 懒人沙发 / 圆脚凳 / 摇椅 / 吊椅 | 900×900 / 550×550 / 700×950 / 1000×1000 |
+| pouf / stumpTable | 方形编织坐墩（户型图画法：方块里一格格网格，常接在沙发一头）/ 树桩边几（画法：圆里一圈圈同心年轮） | 760×760 / 600 |
 | roundCoffee / roundTable / longTable / booth / diningBench | 圆茶几 / 圆餐桌 / 8 人长餐桌 / 卡座 / 餐凳 | 900 / 1300 / 2400×1000 / 1800×600 / 1400×350 |
 | ovalTable / ovalCoffee | 椭圆餐桌（6~8 人，椅子围着放）/ 椭圆茶几（户型图上画成椭圆的桌子用它，别拿圆桌或长方桌代替） | 2400×1100 / 1300×800 |
 | wineCabinet / displayCabinet / consoleTable / hallCabinet | 酒柜 / 玻璃展示柜 / 玄关桌 / 玄关柜（中空） | 900×450 / 1000×400 / 1200×350 / 1200×400 |
@@ -220,20 +251,22 @@
 床头柜 / 书桌 / 电视柜 / 沙发两侧插座，橱柜的台面插座、烟机插座、冷热水、排水、燃气，马桶智能插座和冷水，浴室柜、淋浴、热水器的水电，
 洗衣机防水插座和水点，空调插座和空调孔（没放空调的卧室/客厅/书房在窗边预留）；
 别墅另外按：车库吸顶 LED 灯按面积排满、进屋门 + 车库门双控、每个车位一个充电桩电源、卷帘门电机插座；庭院 / 露台沿墙壁灯 + 防水插座 + 取水点，车棚旁充电桩电源；没有入户门的楼层把强弱电箱放在楼梯口旁（分层配电）。
-最后补齐：沿墙插座间距不超过约 3m、每间居室一个网口、客厅（没电视柜时沙发正对墙）和 9㎡ 以上卧室的电视位、每张床边至少一个插座、卫生间防水插座、厨房烟感。
+最后补齐：沿墙插座间距不超过约 3m、每间居室一个网口、客厅（没电视柜时沙发正对墙）和 9㎡ 以上卧室的电视位、每张床边至少一个插座、卫生间防水插座、厨房燃气报警器（不用燃气的装烟感）、淋浴间等电位端子箱和浴霸电源。
 家具不靠墙时点位放到同一房间最近的空墙，够不着就出地插；窗台下面的墙（不是凸窗）也能放插座。所以**先把家具（尤其家电、洁具）摆对，水电就跟着对**。
 
 也可以手写 `elec`（和 autoElec 一起写时手写的在前，自动的不会在同一位置重复放）：
-- 强电：`socket` 五孔、`socketUSB` USB、`socketW` 防水、`socket16` 16A、`socketAC` 空调、`socketHood` 烟机、`socketFloor` 地插、`socketEV` 充电桩电源（32A 独立回路）、`panel` 强电箱
+- 强电：`socket` 五孔、`socketUSB` USB、`socketW` 防水、`socket16` 16A、`socketAC` 空调、`socketHood` 烟机、`socketFloor` 地插、`socketEV` 充电桩电源（32A 独立回路）、`socket3P` 三相电源 380V（商用电磁灶、蒸柜、烤箱、洗碗机，每台一路）、`panel` 强电箱
 - 开关：`switch1` 单控、`switch2` 双控、`switch3` 三开、`dimmer` 调光
 - 灯具：`light` 吸顶灯、`pendant` 吊灯、`downlight` 筒灯、`spot` 射灯、`wallLamp` 壁灯（挂墙）；
   沿线灯具 `strip` LED 灯带、`track` 磁吸轨道灯、`linear` 嵌入式线性灯：写 `"pts": [[x, y], …]`（不用写 `at`），`"loop": true` 首尾相连，`"h"` 离地高度（0 = 贴顶；柜底 1450、踢脚 80、床底 150），`"cct": 3000` 色温，`"w"` 线性灯槽宽
-- 弱电：`weak` 弱电箱、`net` 网络、`tv` 电视、`intercom` 可视对讲、`smoke` 烟感
+- 弱电：`weak` 弱电箱、`net` 网络、`tv` 电视、`intercom` 可视对讲、`smoke` 烟感、`cam` 摄像头
+- 消防：`exitSign` 安全出口（挂疏散门上方）、`exitDir` 疏散方向指示（箭头默认朝右，`dir: -1` 朝左）、`emLight` 应急照明、`alarm` 手动报警、`sprinkler` 喷淋头；`exhaust` 排风口
+- 设备功率：插座、三相电源可写 `"kw": 9, "note": "制冰机"`（按铭牌；不写就按旁边的设备估），`"ceil": true` = 装在吊顶里；其他点位：`leb` 等电位、`bathHeater` 浴霸、`gasAlarm` 燃气报警、`heat` 感温、`speaker` 音箱、`emBox` 应急照明配电箱
 - 给排水：`cold` 冷水、`hot` 热水、`waste` 墙排水、`waterIn` 进水总阀（管线排布的冷水起点，autoElec 会自动放在厨房旁管井 / 厨房冷水点旁，知道实际进户位置就手写）；暖通燃气：`acHole` 空调孔、`freshAir` 新风口、`gas` 燃气
 
 **管线排布**（强电回路、照明、网线、冷热水、排水的走线）由设计器按点位自动排，不用写；规则和依据见 `mep-rules.md`。
 想改默认走法写 `"mep": {"power": "floor" | "ceil", "water": "ceil" | "floor", "floorStyle": "ortho" | "direct"}`（插座回路默认走地、给水默认走顶；照明固定走顶；地面线管默认横平竖直沿墙分道，`direct` = 两点一线）。
-图纸上已经画了管线（水电图、给排水图）的，可以照图预先画进去：`"mep": {"custom": [{"sys": "cold", "pts": [[x, y], [x, y], ...], "via": "ceil", "size": "PPR De25"}]}`，
+图纸上已经画了管线（水电图、给排水图）的，可以照图预先画进去（`sys` 可写 power / light / weak / fire / cold / hot / drain）：`"mep": {"custom": [{"sys": "cold", "pts": [[x, y], [x, y], ...], "via": "ceil", "size": "PPR De25"}]}`，
 `sys` = power / light / weak / cold / hot / drain，`via` 不写按系统默认，`circuit` 可写回路编号（S1、L2…）。两端要落在点位、箱子或别的管线上（误差 ≤ 150mm），否则设计器纠错会报“悬空”。
 排水接 `shaft` 管井和 `sewer` 下水口，所以图上的管井、马桶下水口一定要放准；强电箱、弱电箱缺了对应管线就排不出来。
 
@@ -270,10 +303,12 @@
 
 ### 3D 视觉风格 look（可选）
 
-`{ "style": "real" | "diorama" | "colorplan", "palette": "plan" | 色板 id, "glow": true, "labels": true, "round": true }`
+`{ "style": "real" | "diorama" | "colorplan" | "white" | "line", "palette": "plan" | 色板 id, "glow": true, "labels": true, "round": true }`
 
 - `style`：`real` 写实（默认）；`diorama` 沙盘效果图（实物微缩模型感）：清晰的日光阴影、环境光遮蔽、加厚底座投影到背景、移轴景深、底座外沿暖光、地面房间名、圆润家具
 - `colorplan` 彩平图：正上方俯视、不变形的彩色平面图（售楼处 / 设计公司那种）。地面用真实材质纹理，墙剖到约 1.1m、墙顶压深色，家具带柔和投影和环境光遮蔽，吊顶上和挂在高处的东西不画；叠加房间名 + 面积、外围两道尺寸线、指北针。此模式只能平移和缩放，不能漫游；配色同样生效
+- `white` 白模：全白素模，只看体块和光影（推敲空间、汇报用）；`line` 线稿：白底黑线
+- 2D 平面的「彩色 / 黑白 / 黑底」在平面图右上角切换：黑白 = 酷家乐那种黑墙白底，黑底 = CAD 底色；只影响看图，不写进 spec
 - `tilt`：沙盘鸟瞰时的微缩移轴景深，默认开
 - `cpDims`：彩平图上的尺寸，`simple` 简洁（默认：外围总尺寸 + 房间名下的开间 × 进深）/ `full` 完整（三道尺寸线）/ `none` 不标。彩平图是给业主看的展示图，一般用简洁；要当施工参考时用完整
 - `palette`：`plan` 方案原色（默认，直接用方案里的材质颜色）；主题色板：`cream` 奶油白、`wood` 原木、`morandi` 莫兰迪、`wabi` 侘寂、`nordic` 北欧、`midcentury` 中古、`chinese` 新中式、`french` 法式、`industrial` 工业风、`mono` 极简黑白、`coastal` 海风、`dusk` 深色夜景

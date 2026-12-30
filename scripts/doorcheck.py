@@ -10,10 +10,12 @@
 输出: doors.json（每扇门：spec 的画法、原图最像的画法、各画法得分）、doors_<层>.png（绿 = spec 的门弧、红 = 原图最像的门弧，不一致的门加框）
 门弧画得很淡 / 虚线 / 彩色图里木地板上的白线也能认（按和局部背景的反差取线）；门扇画成关着的、只画了门洞的图，得分都低，不会乱报。
 """
+import hpdenv; hpdenv.ensure()  # 缺组件时自动装好再继续
 import argparse, json, math, os, sys
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont
 from imgio import open_upright
+from specwalls import expand
 sys.stdout.reconfigure(encoding='utf-8')
 
 ap = argparse.ArgumentParser()
@@ -21,7 +23,7 @@ ap.add_argument('spec'); ap.add_argument('--out', required=True); ap.add_argumen
 ap.add_argument('--floor', type=int); ap.add_argument('--min-score', type=float, default=.35); ap.add_argument('--margin', type=float, default=.2)
 a = ap.parse_args()
 os.makedirs(a.out, exist_ok=True)
-spec = json.load(open(a.spec, encoding='utf-8'))
+spec = expand(json.load(open(a.spec, encoding='utf-8')))
 floors = spec['floors'] if 'floors' in spec else [spec]
 base = os.path.dirname(os.path.abspath(a.spec))
 try: FONT = ImageFont.truetype('msyh.ttc', 14)

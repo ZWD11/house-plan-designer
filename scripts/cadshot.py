@@ -13,8 +13,9 @@
                mmPerPx（两个方向分别算、误差 %）、origin_px、dims_px（尺寸线刻度，和 analyze.py 同格式）、
                axis_chain（给生成脚本：X = Axis(chain(xs, x_dims))）
   下一步：python analyze.py 图 --wall-color cyan --scale <mmPerPx> --out ...   （墙按青色双线识别）
-依赖: pip install numpy pillow opencv-python
+依赖缺了会自动装（hpdenv.py）
 """
+import hpdenv; hpdenv.ensure()  # 缺组件时自动装好再继续
 import argparse, json, os, sys
 import numpy as np
 import cv2

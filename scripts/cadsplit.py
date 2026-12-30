@@ -24,6 +24,7 @@
 识别不了的（要人工补）：房间名（文字常被炸成线 / 三角面）、窗台高、门的开向、楼层顺序（默认按图纸排列）、
 楼梯上下方向、标注数字（PDF 请自己对一遍尺寸）。生成脚本里读入 building_draft.json 再补改，参考 reference/example-gen-building.py。
 """
+import hpdenv; hpdenv.ensure()  # 缺组件时自动装好再继续
 import argparse, json, math, os, re, sys
 from collections import Counter, defaultdict
 import numpy as np

@@ -11,6 +11,7 @@
 输出: ocr.json（每条线：ticks、每段 measured_mm / read（读出的数字，?=没读准）/ ok）、glyphs.png（每类字形和认成的数字）、ocr.png（读数标回图上）
 生成脚本里：读出且 ok 的段直接当标注值用；`?` 的段人工看图补。
 """
+import hpdenv; hpdenv.ensure()  # 缺组件时自动装好再继续
 import argparse, json, os, sys
 from collections import Counter, defaultdict
 import numpy as np

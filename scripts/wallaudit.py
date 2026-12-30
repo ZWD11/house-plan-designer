@@ -16,10 +16,12 @@
 输出: audit.json（每处：楼层、墙号、墙的位置、区间、图上 / 建模）、audit.txt、sheet_<楼层>.png（每处一张放大图拼成一页）
 自测：把二层中庭的玻璃墙写成实墙 → 必须报“图上=glass 建模=wall”。
 """
+import hpdenv; hpdenv.ensure()  # 缺组件时自动装好再继续
 import argparse, json, math, os, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from imgio import open_upright
+from specwalls import expand
 sys.stdout.reconfigure(encoding='utf-8')
 
 ap = argparse.ArgumentParser()
@@ -30,7 +32,7 @@ ap.add_argument('--floor', type=int); ap.add_argument('--step', type=float, defa
 ap.add_argument('--dark', type=int, default=110, help='线条像素最大亮度'); ap.add_argument('--no-mask', action='store_true')
 a = ap.parse_args()
 os.makedirs(a.out, exist_ok=True)
-spec = json.load(open(a.spec, encoding='utf-8'))
+spec = expand(json.load(open(a.spec, encoding='utf-8')))
 floors = spec['floors'] if 'floors' in spec else [spec]
 base = os.path.dirname(os.path.abspath(a.spec))
 here = os.path.dirname(os.path.abspath(__file__))

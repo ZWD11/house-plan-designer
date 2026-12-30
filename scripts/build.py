@@ -12,6 +12,7 @@ spec.json 里可选的 "underlay": {"image": "原图路径", "mmPerPx": 17.65, "
   会把原图作为底图打包进去（默认隐藏，可在左侧“户型”面板勾选显示，用来对照）。
   x, y = 图片左上角在户型坐标系里的位置（mm）。analyze.py 生成的 draft.json 已经算好。
 """
+import hpdenv; hpdenv.ensure()  # 缺组件时自动装好再继续
 import argparse, base64, hashlib, io, json, os, re, sys
 from PIL import Image
 from imgio import open_upright

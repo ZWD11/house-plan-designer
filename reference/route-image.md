@@ -27,6 +27,8 @@ python scripts/rectify.py 户型图.jpg --deskew --out <工作目录>/rect      
 - 手机拍照 / 拍屏幕（梯形透视）、扫描件歪斜、户型图本身画得比例不均（同一张图横竖比例差几个百分点）一次去掉。
 - 之后 analyze / wallfit / wallaudit / coverage / doorcheck / 底图**全用拉正图**，像素 → 毫米就是 `x + px × mmPerPx`，不用再在生成脚本里套 Axis；底图和模型严格重合，各个对账才不会因为底图没对齐而误报。
 - 墙太细（100mm 的隔墙不到 6px）时自动放大 2 倍输出，量墙面更准。
+- **照片 / 扫描件的灰底自动拉白**：纸面中位亮度 < 230 时按块取纸色（90 分位 + 5×5 中值，地毯、大块填充不算纸）整张除以纸色拉成白底（`--no-flatten` 关闭）。不拉的话 coverage / wallaudit 会把整张灰底当成墙（实战：手机拍的售楼书户型图一致度 26.7% → 拉白后 98.5%）。
+- 照片里尺寸线是斜的、dimticks 认不出时：手工估每个刻度的像素位置，沿尺寸线法向找延长线精修到亚像素（户型图6_design/ticks.py 的 `refine`），再拼成 `chains.json` 的 `p0 / p1 / ticks` 写法。
 - 打印每个刻度的拟合残差；**偏 60mm 以上的刻度多半是数字读错 / 刻度配错**，先核对再用。`check.png` 上绿圈 = 对得上、红圈 = 残差大。
 - 生成脚本里要把原图像素换算成毫米：`from rectify import Rectified; R = Rectified('rect/rectify.json'); X, Y = R.mm(px, py)`。
 - 实测：户型图5（拍屏幕的照片，有透视）42 个刻度，整体透视拟合残差 rms 15mm，分段修正后刻度全部落在标注位置。

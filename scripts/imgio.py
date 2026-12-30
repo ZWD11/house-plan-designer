@@ -3,6 +3,7 @@
 open_upright(path)：按 EXIF 方向标记摆正后再用。手机拍照 / 微信转发的图常带“旋转 90°”标记，
 看图软件显示是竖的，PIL 直接读出来却是横的——毫米网格、刻度像素会整体错位。
 """
+import hpdenv; hpdenv.ensure()  # 缺组件时自动装好再继续
 from PIL import Image, ImageOps
 
 

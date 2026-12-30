@@ -10,6 +10,7 @@
 楼层对齐：几层并排在一张图上时，找各层完全相同的分段尺寸链（如西侧 220/1590/220/1900），
 让它们的起点落在同一个毫米坐标，各层就在同一坐标系里了。
 """
+import hpdenv; hpdenv.ensure()  # 缺组件时自动装好再继续
 import sys
 from PIL import Image, ImageDraw, ImageFont
 from imgio import open_upright

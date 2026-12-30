@@ -38,14 +38,14 @@ try {
   await new Promise(r => setTimeout(r, 800));
   const out = await page.evaluate(async route => {
     const D = window.__designer, S = D.S3, res = [];
-    D.setView('3d'); await new Promise(r => setTimeout(r, 1500));
+    await D.setView('3d'); await new Promise(r => setTimeout(r, 1500));
     let entered = false;
     const pos = () => [Math.round(S.fp.x), Math.round(S.fp.y), Math.round(S.fp.z), D.bld?.cur ?? 0];
     for (const it of route) {
       if (it.start) {
         const [fl, x, y, z = 0] = it.start;
         if (D.goFloor && (D.bld?.cur ?? 0) !== fl) { D.goFloor(fl); await new Promise(r => setTimeout(r, 600)); }
-        if (!entered) { S.enterFP({ x, y }); await new Promise(r => setTimeout(r, 2500)); entered = true; }
+        if (!entered) { S.enterFP({ x, y }); for (let k = 0; k < 480 && !S.fp.active; k++) await new Promise(r => setTimeout(r, 250)); await new Promise(r => setTimeout(r, 1000)); entered = true; }
         S.fp.x = x; S.fp.y = y; S.fp.z = z; S.fp.ez = z;
       } else if (it.move) {
         const [dx, dy, n] = it.move;

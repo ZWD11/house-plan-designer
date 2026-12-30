@@ -9,9 +9,11 @@
 看什么：每件家具的框要正好压在原图那件家具的轮廓上；箭头指向家具正面（rot 0 时朝南 / 朝下）。
 框偏了就回生成脚本改 at / w / d / rot；原图上有、框里没有的就是漏放的。
 """
+import hpdenv; hpdenv.ensure()  # 缺组件时自动装好再继续
 import argparse, json, math, os, sys
 from PIL import Image, ImageDraw, ImageFont
 from imgio import open_upright
+from specwalls import expand
 
 ap = argparse.ArgumentParser()
 ap.add_argument('spec'); ap.add_argument('--out', default='furncheck')
@@ -22,7 +24,7 @@ ap.add_argument('--image', help='换一张底图（如设计图），不用 spec
 ap.add_argument('--mm-per-px', type=float); ap.add_argument('--origin', type=float, nargs=2, metavar=('X', 'Y'), help='底图左上角的户型坐标（mm）')
 ap.add_argument('--rotate', type=int, default=0, help='底图先顺时针转多少度')
 a = ap.parse_args()
-spec = json.load(open(a.spec, encoding='utf-8'))
+spec = expand(json.load(open(a.spec, encoding='utf-8')))
 fl = spec['floors'][a.floor] if 'floors' in spec else spec
 ul = fl.get('underlay') or spec.get('underlay')
 if a.image:

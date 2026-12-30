@@ -21,8 +21,9 @@
 按标注尺寸逐段定位墙，比整体按比例换算精确得多。
 CAD 导出的矢量 PDF、DXF 不要用这个脚本：用 cadvec.py 直接读图元坐标（精确到毫米）。
 黑底白线的 CAD 截图会自动反相；只画两条边线的墙加 --outlined。
-依赖: pip install numpy pillow opencv-python
+依赖缺了会自动装（hpdenv.py）
 """
+import hpdenv; hpdenv.ensure()  # 缺组件时自动装好再继续
 import argparse, json, os, sys
 import numpy as np
 sys.stdout.reconfigure(encoding='utf-8'); sys.stderr.reconfigure(encoding='utf-8')

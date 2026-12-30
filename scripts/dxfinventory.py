@@ -13,6 +13,7 @@
   underlay.png  10mm / 像素的线稿底图（不含天花、灯具、地材、标注图层），spec 的 underlay 直接用：{"image": ..., "mmPerPx": 10, "x": 0, "y": 0}
   summary.json  各类计数、按图层统计、猜测的家具 key 汇总
 """
+import hpdenv; hpdenv.ensure()  # 缺组件时自动装好再继续
 import argparse, collections, json, math, re
 from pathlib import Path
 import ezdxf

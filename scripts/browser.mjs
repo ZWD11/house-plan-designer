@@ -4,7 +4,7 @@
 //   import { launch, gpuInfo, setDownloadDir } from './browser.mjs';
 //   const b = await launch({ gpu: true, viewport: { width: 1600, height: 1000 } });   // gpu: true = 真显卡（找不到显卡时 Chrome 自己退回软件渲染）；false = 软件渲染（结果稳定，check 用）
 //   const info = await gpuInfo(page);   // { renderer, software }：software = true 说明没有显卡（SwiftShader / llvmpipe），验收要进慢速模式
-import puppeteer from 'puppeteer-core';
+import puppeteer from './vendor/puppeteer-core.mjs'; // 已打包好，不用 npm install
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -45,7 +45,7 @@ export function chromeCandidates() {
 export function findChrome() {
   const p = chromeCandidates().find(f => { try { return fs.statSync(f).isFile(); } catch { return false; } });
   if (!p) {
-    console.error('找不到 Chrome / Edge / Chromium。任选一种：\n  1. 设置环境变量 CHROME_PATH=浏览器可执行文件路径\n  2. Linux：apt install chromium（或 google-chrome-stable）\n  3. npx playwright install chromium（装到 ~/.cache/ms-playwright，本脚本会自动找到）');
+    console.error('【没找到浏览器】请安装 Chrome（https://www.google.cn/chrome/）或 Edge，装好后不用设置，再运行一次。\n技术人员：也可以设 CHROME_PATH；Linux 用 apt install chromium，或 npx playwright install chromium');
     process.exit(1);
   }
   return p;

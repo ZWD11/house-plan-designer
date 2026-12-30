@@ -1,0 +1,45 @@
+#!/bin/sh
+# Runs the skill's scripts with a working Python / Node, installing them on first use. See hpdenv.py.
+#   bash hpd setup | doctor | build.py ... | check.mjs ... | python ... | node ...
+here=$(cd "$(dirname "$0")" && pwd)
+export PYTHONUTF8=1; unset PYTHONHOME PYTHONPATH
+ok() { "$@" -c 'import sys;sys.exit(sys.version_info<(3,8))' >/dev/null 2>&1; }
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)  # Git Bash
+    H=${HPD_HOME:-$USERPROFILE/.house-plan-designer}; H=$(cygpath -u "$H"); here=$(cygpath -m "$here")
+    for p in "$H/python/python.exe" "$H/venv/Scripts/python.exe" python; do ok "$p" && exec "$p" "$here/hpdenv.py" "$@"; done
+    ok py -3 && exec py -3 "$here/hpdenv.py" "$@"
+    powershell -NoProfile -ExecutionPolicy Bypass -File "$here/setup.ps1" || exit 3
+    exec "$H/python/python.exe" "$here/hpdenv.py" "$@";;
+esac
+H=${HPD_HOME:-$HOME/.house-plan-designer}
+for p in "$H/python/bin/python3" "$H/venv/bin/python"; do ok "$p" && exec "$p" "$here/hpdenv.py" "$@"; done
+for p in python3 python; do
+  w=$(command -v "$p") || continue
+  # macOS: /usr/bin/python3 is a placeholder that pops up a developer-tools dialog
+  [ "$(uname -s)" = Darwin ] && [ "$w" = /usr/bin/python3 ] && ! xcode-select -p >/dev/null 2>&1 && continue
+  ok "$w" && exec "$w" "$here/hpdenv.py" "$@"
+done
+fail() { printf '\n【环境还没准备好】\n  %s\n' "$1" >&2; exit 3; }
+case "$(uname -s)-$(uname -m)" in
+  Darwin-arm64) k=mac-arm64;; Darwin-*) k=mac-x64;; Linux-x86_64) k=linux-x64;; Linux-aarch64|Linux-arm64) k=linux-arm64;;
+  *) fail "这种系统没有现成的 Python，请先安装 Python 3.12。";;
+esac
+sha=$(awk -v k="python-$k" '$1==k{print $2}' "$here/runtime.txt"); f=$(awk -v k="python-$k" '$1==k{print $3}' "$here/runtime.txt" | sed 's/+/%2B/g')
+rel=$(awk '$1=="python-release"{print $2}' "$here/runtime.txt")
+command -v curl >/dev/null || fail "缺少 curl，请先安装它（例如 sudo apt install curl）。"
+mkdir -p "$H" || fail "不能在这里写文件：$H"
+t=$(mktemp -d "$H/tmp-XXXXXX") || fail "不能在这里写文件：$H"; trap 'rm -rf "$t"' EXIT
+echo '电脑上没有可用的 Python，正在下载一个独立的（22~31 MB，不影响其他软件）…' >&2
+good=
+for u in "https://registry.npmmirror.com/-/binary/python-build-standalone/$rel/$f" "https://github.com/astral-sh/python-build-standalone/releases/download/$rel/$f"; do
+  if curl -fsSL --connect-timeout 20 --speed-limit 30000 --speed-time 25 --retry 2 -o "$t/p.tgz" "$u"; then
+    got=$( (sha256sum "$t/p.tgz" 2>/dev/null || shasum -a 256 "$t/p.tgz") | cut -d' ' -f1)
+    [ "$got" = "$sha" ] && { good=1; break; }
+  fi
+  echo '  这个来源没下载成功，换一个' >&2
+done
+[ -n "$good" ] || fail "Python 下载失败，多半是网络问题：检查能不能上网，换个网络（比如手机热点）再运行一次。"
+tar -xzf "$t/p.tgz" -C "$t" && rm -rf "$H/python" && mv "$t/python" "$H/python" || fail "解压失败，可能磁盘满了。"
+rm -rf "$t"; trap - EXIT
+exec "$H/python/bin/python3" "$here/hpdenv.py" "$@"

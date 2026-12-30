@@ -1,6 +1,6 @@
 ---
 name: house-plan-designer
-description: 把用户给的户型图（图片：房产平台 / 家装设计平台户型图、售楼处户型图、手绘带尺寸的平面图；CAD 图纸：设计院 / 装修公司导出的矢量 PDF、DXF、原始结构图、建筑平面图，黑底 CAD 截图）自动还原成可交互的装修设计器网页（单文件 HTML，2D 平面 + 3D 鸟瞰/漫游 + 家具布置 + 水电/吊顶/铺装/拆改图层 + 电路 / 水管 / 网线自动排布 + 报价 + PDF 施工图），初始户型就是这张图。触发词：户型图生成设计器、户型图转 3D、把户型图做成网页、CAD 图纸转设计器、DXF/PDF 户型图、原始结构图、户型还原、做一个装修设计网页、户型图 2D/3D 展示、电路布线图、水电管线排布、floor plan to 3D。
+description: 把用户给的户型图（图片：房产平台 / 家装设计平台户型图、售楼处户型图、手绘带尺寸的平面图；CAD 图纸：设计院 / 装修公司导出的矢量 PDF、DXF、原始结构图、建筑平面图，黑底 CAD 截图）（住宅、别墅、办公，以及餐厅、咖啡店、酒吧、KTV、台球厅、电竞馆、影院、健身房、美发店、酒店、零售店、诊所、教室等商业空间）自动还原成可交互的装修设计器网页（单文件 HTML，2D 平面 + 3D 鸟瞰/漫游 + 家具布置 + 水电/吊顶/铺装/拆改图层 + 电路 / 水管 / 网线自动排布 + 报价 + PDF 施工图），初始户型就是这张图。触发词：餐厅平面图、酒吧设计、KTV 设计、店铺平面图、商铺装修图、户型图生成设计器、户型图转 3D、把户型图做成网页、CAD 图纸转设计器、DXF/PDF 户型图、原始结构图、户型还原、做一个装修设计网页、户型图 2D/3D 展示、电路布线图、水电管线排布、floor plan to 3D。
 ---
 
 # 户型图 → 装修设计器网页
@@ -9,10 +9,15 @@ description: 把用户给的户型图（图片：房产平台 / 家装设计平�
 模板 `assets/template.html` 由设计器项目打包而来（源码与本 skill 仓库：<https://github.com/ZWD11/house-plan-designer>），**不要改模板**。
 你要做的只有一件事：写出准确的 **HouseSpec（户型描述 JSON）**，格式见 `reference/spec-format.md`（**动手前必读**）。
 
-## 环境（首次）
+## 环境（每次开工第一步，不要让用户自己装东西）
 
-- Python：`pip install numpy pillow opencv-python scipy pymupdf ezdxf pypdf`（scipy 给 rectify.py 拟合透视用）；Node：在 `scripts/` 下 `npm install`（只装 puppeteer-core）。
-- Windows / macOS / Linux / 云端容器通用：浏览器由 `scripts/browser.mjs` 自动找（`CHROME_PATH` → 系统 Chrome / Edge / Chromium → Playwright 缓存），root / 容器自动 `--no-sandbox`；没有显卡时验收自动进慢速模式。细节、npm 源、无显卡怎么验收见 `reference/env-cloud.md`。
+用户多半不是技术人员：**不要把 python / pip / npm / node 的报错贴给用户，也不要让用户自己去装**。先运行一次（已装好时几秒就过；第一次要下载约 230 MB、几分钟，用后台或把超时放到 10 分钟，先跟用户说一声“第一次用要准备几分钟”）：
+
+- Windows：`scripts\hpd.cmd doctor`　macOS / Linux / Git Bash：`bash scripts/hpd doctor`。有 `[缺少]` 就把 `doctor` 换成 `setup` 自动装好（独立文件夹 `~/.house-plan-designer`，不要管理员权限，不动系统的 Python / Node）。
+- 之后凡是写 `python scripts/x.py`、`node scripts/x.mjs` 的地方，如果电脑上没有 python / node 命令，就写成 `scripts\hpd.cmd x.py`（或 `bash scripts/hpd x.mjs`）；自己写的生成脚本用 `hpd <脚本路径>`，`python -c` 用 `hpd python -c`。电脑上有 python 只是缺包时不用管，脚本会自己装好再继续。
+- 装不成时把 `【环境还没准备好】` 下面那句人话转告用户（一般是换网络、清磁盘、装浏览器），不要自己另想办法 `pip install`：版本是锁定的，装最新版 opencv / numpy 没验证过。
+- 浏览器用电脑上现成的 Chrome / Edge；没有显卡时验收自动进慢速模式。细节见 `reference/env-cloud.md`。
+- **用户只是打开做好的 HTML 时什么都不用装**，双击就行。
 
 ## 0. 开工前先问清（列成「待确认清单」，交付时再集中列一次）
 
@@ -35,7 +40,9 @@ description: 把用户给的户型图（图片：房产平台 / 家装设计平�
 | **原图 + 装修平面布置图两张图**（墙按原图、家具按设计图） | `reference/route-dual.md`：dimticks.py + align2.py 自动对位 |
 | DWG | 让用户另存 DXF / 导出 SVG（最准），再走上面 CAD / 整栋楼路线 |
 
-楼盘类型的补充：多层 / 复式 / 楼梯 → `route-building.md`；写字楼、培训、核心筒 → `route-office.md`；独栋别墅（车库、庭院、挑空、电梯）→ `route-villa.md`。
+楼盘类型的补充：多层 / 复式 / 楼梯 → `route-building.md`；写字楼、培训、核心筒 → `route-office.md`；独栋别墅（车库、庭院、挑空、电梯）→ `route-villa.md`；
+**餐厅 / 酒吧 / KTV / 娱乐场所 / 健身 / 美业 / 酒店 / 零售 / 诊所 / 教室 → `route-venue.md`**（顶层写 `venue`，商业家具、消防点位、疏散检查都在里面）。
+弧形墙、圆形墙、折线墙、斜墙、矮墙、玻璃 / 格栅 / 隔音隔断的写法 → `spec-format.md`「各种墙形」。
 CAD 画法、**平面布置图图例**（三次实战读错的 30 个符号）、结构形式与承重判定 → `reference/cad-conventions.md`（**走 CAD 路线或图上有家具时必读**）。
 
 ## 2. 读图：先出「图上符号 → 建模」清单
@@ -46,6 +53,7 @@ CAD 画法、**平面布置图图例**（三次实战读错的 30 个符号）�
 ## 3. 写 HouseSpec
 
 用 Python 生成脚本写（参考 `reference/example-gen*.py`），不要手写 JSON；识别脚本出的 `draft.json` / `building_draft.json` 读进来再补改，不要重写墙。
+- 图上是弧墙 / 圆形房间就写 `arc` / `circle`，不要拿短直墙拼。
 - 像素 → 毫米用 `axismap.Axis` 按标注定位，不要整体乘一个比例（`route-image.md`）。
 - 尺寸链全部写进 spec 的 `dims` / `expectDims`，check 自动逐刻度对账（`workflow-check.md`）。
 - 图上标了房间面积的，每个房间写 `area`（㎡），check 报「面积对不上」「房间合并」（`spec-format.md`「房间 rooms」）。

@@ -13,6 +13,7 @@
   python bench.py --cases a_design/spec.json b_design/spec.json --out …
 输出 bench.json、bench.txt；out 里已有上次的 bench.json 会逐项打出差值（↑ 变好 / ↓ 变差）。
 """
+import hpdenv; hpdenv.ensure()  # 缺组件时自动装好再继续
 import argparse, glob, json, math, os, subprocess, sys, tempfile
 sys.stdout.reconfigure(encoding='utf-8')
 HERE = os.path.dirname(os.path.abspath(__file__))
